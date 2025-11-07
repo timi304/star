@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Crawl Galactique — Prototype</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;600;800&family=Orbitron:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#000010;
+    --star:#ffffff;
+    --accent:#00d7ff;
+    --neon:#ffeb3b;
+    --panel: rgba(255,255,255,0.03);
+    --glass: rgba(255,255,255,0.04);
+    --glass-border: rgba(255,255,255,0.06);
+  }
+  /* Reset */
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    background: radial-gradient(ellipse at center, rgba(6,8,20,1) 0%, rgba(0,0,8,1) 65%, #000 100%);
+    font-family: "Kanit", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    color:#e6f7ff;
+    overflow:hidden;
+    -webkit-font-smoothing:antialiased;
+    -moz-osx-font-smoothing:grayscale;
+  }
+
+  /* STARFIELD CANVAS (behind everything) */
+  #starfield{
+    position:fixed;
+    inset:0;
+    z-index:0;
+    display:block;
+    background: linear-gradient(180deg, rgba(10,12,20,0.35), rgba(0,0,0,0.6));
+    mix-blend-mode:normal;
+  }
+
+  /* Top HUD */
+  header.hud{
+    position:fixed;
+    top:24px;
+    left:24px;
+    z-index:20;
+    display:flex;
+    gap:12px;
+    align-items:center;
+    backdrop-filter: blur(6px) saturate(1.2);
+  }
+  .brand{
+    padding:10px 16px;
+    background:linear-gradient(180deg, rgba(255,255,255,0.03), rgba(0,0,0,0.05));
+    border:1px solid var(--glass-border);
+    border-radius:12px;
+    box-shadow: 0 6px 30px rgba(0,0,0,0.6), inset 0 1px rgba(255,255,255,0.02);
+    display:flex;
+    gap:12px;
+    align-items:center;
+    transform:rotate(-2deg);
+  }
+  .logo{
+    width:44px;height:44px;border-radius:8px;
+    background:linear-gradient(135deg, #0ff 0%, #06a 100%);
+    display:flex;align-items:center;justify-content:center;
+    font-family: "Orbitron", monospace;
+    font-weight:700;color:#001;
+    box-shadow:0 6px 18px rgba(0,215,255,0.08);
+  }
+  .title{
+    line-height:1;
+  }
+  .title .big{font-weight:800;font-size:14px;letter-spacing:1px}
+  .title .small{font-size:11px;opacity:0.7;margin-top:2px}
+
+  /* Right controls */
+  nav.controls{
+    position:fixed;
+    right:24px;
+    top:24px;
+    z-index:20;
+    display:flex;
+    gap:10px;
+    align-items:center;
+  }
+  .btn{
+    padding:10px 14px;border-radius:12px;border:1px solid var(--glass-border);
+    background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(0,0,0,0.06));
+    cursor:pointer;
+    font-weight:600;font-size:13px;
+    transition: transform .15s ease, box-shadow .15s ease;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.6);
+  }
+  .btn:hover{transform:translateY(-3px)}
+  .btn.primary{
+    background: linear-gradient(90deg, rgba(0,215,255,0.08), rgba(0,120,255,0.06));
+    border:1px solid rgba(0,215,255,0.14);
+    color:var(--accent);
+    text-shadow:0 1px 0 rgba(0,0,0,0.6);
+    box-shadow: 0 10px 40px rgba(0,215,255,0.06);
+  }
+
+  /* Center stage for title & ship */
+  .stage{
+    position:fixed;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;
+    pointer-events:none;
+    perspective:900px;
+    perspective-origin:50% 60%;
+  }
+  .title-card{
+    width:min(920px,92%);
+    text-align:center;transform:translateZ(-60px);
+  }
+  .epic-title{
+    font-family:"Orbitron",sans-serif;
+    font-size:64px;letter-spacing:6px;text-transform:uppercase;
+    transform:translateY(-10px) skewX(-6deg);
+    text-shadow:
+      0 1px 0 rgba(255,255,255,0.03),
+      0 6px 30px rgba(0,0,0,0.7),
+      0 0 30px rgba(0,200,255,0.04);
+    color:transparent;
+    -webkit-background-clip:text;background-clip:text;
+    background-image: linear-gradient(180deg,#e6f7ff 0%, #a8f1ff 60%);
+  }
+  .epic-sub{
+    margin-top:8px;font-size:14px;opacity:0.75;font-weight:600;
+    transform:translateZ(40px) scale(0.98);
+  }
+
+  /* Ship silhouette */
+  .ship{
+    margin-top:26px;margin-bottom:10px;pointer-events:none;
+    transform:translateZ(40px) scale(0.95);
+    filter:drop-shadow(0 20px 40px rgba(0,0,0,0.8));
+    opacity:0.95;
+  }
+  /* small decorative neon line */
+  .neon-line{
+    margin:18px auto 0; width:220px;height:2px;border-radius:2px;
+    background:linear-gradient(90deg, transparent, var(--neon), transparent);
+    opacity:0.85;
+    box-shadow:0 6px 40px rgba(255,235,59,0.06);
+  }
+
+  /* Crawl container */
+  .crawl-wrap{
+    position:fixed;left:50%;bottom:-20vh;transform:translateX(-50%);
+    width:70%;max-width:900px;height:80vh;z-index:8;pointer-events:auto;
+    perspective:600px;display:flex;align-items:flex-end;justify-content:center;
+  }
+  .crawl{
+    width:100%; transform-origin:50% 100%;
+    transform: rotateX(30deg) translateZ(-100px);
+    font-size:20px;line-height:1.6;font-weight:500;
+    color:rgba(200,230,255,0.95);
+    text-align:center;letter-spacing:1px;
+    text-shadow:0 1px 0 rgba(0,0,0,0.6);
+    animation: crawl 50s linear infinite;
+    will-change:transform;
+    max-width:820px;
+    margin-bottom:6vh;
+  }
+  .crawl p{margin-bottom:1em}
+  @keyframes crawl{
+    0%{transform: rotateX(30deg) translateY(110vh) translateZ(-100px)}
+    100%{transform: rotateX(30deg) translateY(-250vh) translateZ(-100px)}
+  }
+
+  /* Bottom panel */
+  .panel{
+    position:fixed;left:50%;bottom:28px;transform:translateX(-50%);
+    z-index:20;width:min(1100px,96%);padding:12px;border-radius:14px;
+    background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(0,0,0,0.08));
+    border:1px solid var(--glass-border);
+    display:flex;gap:12px;align-items:center;justify-content:space-between;
+    box-shadow: 0 14px 40px rgba(0,0,0,0.7);
+    font-size:13px;
+  }
+  .panel .left{display:flex;gap:12px;align-items:center}
+  .meter{
+    width:160px;height:10px;border-radius:8px;background:rgba(255,255,255,0.03);overflow:hidden;
+    border:1px solid rgba(255,255,255,0.02)
+  }
+  .meter > i{display:block;height:100%;width:60%;background:linear-gradient(90deg,#00d7ff,#0066ff);box-shadow:0 6px 30px rgba(0,215,255,0.06);}
+  .small-note{opacity:0.7;font-size:12px}
+
+  /* Responsive tweaks */
+  @media (max-width:720px){
+    .epic-title{font-size:36px}
+    .crawl{font-size:14px}
+    .crawl-wrap{width:90%}
+    header.hud, nav.controls{top:12px;left:12px;right:12px}
+  }
+
+  /* Subtle floating stars in CSS (foreground) */
+  .sparkles{
+    position:fixed;inset:0;pointer-events:none;z-index:3;
+    background-image:
+      radial-gradient(1px 1px at 10% 20%, rgba(255,255,255,0.9), rgba(255,255,255,0) 40%),
+      radial-gradient(1px 1px at 70% 10%, rgba(255,255,255,0.8), rgba(255,255,255,0) 40%),
+      radial-gradient(1px 1px at 30% 80%, rgba(255,255,255,0.65), rgba(255,255,255,0) 40%);
+    opacity:0.85;mix-blend-mode:screen;filter:blur(.4px);
+  }
+
+  /* Fancy tooltip */
+  .hint{
+    font-size:12px;padding:8px 10px;border-radius:8px;background:rgba(0,0,0,0.5);
+    border:1px solid rgba(255,255,255,0.04);
+    color:rgba(230,247,255,0.9);
+  }
+
+</style>
+</head>
+<body>
+<canvas id="starfield"></canvas>
+
+<header class="hud" aria-hidden="true">
+  <div class="brand" role="banner">
+    <div class="logo">TG</div>
+    <div class="title">
+      <div class="big">TOM GALAXY</div>
+      <div class="small">Prototype — Interface</div>
+    </div>
+  </div>
+</header>
+
+<nav class="controls" aria-hidden="true">
+  <button class="btn" id="warpBtn">Warp</button>
+  <button class="btn primary" id="toggleCrawl">Pause Crawl</button>
+</nav>
+
+<div class="stage" aria-hidden="true">
+  <div class="title-card">
+    <div class="epic-title">TRIBUNE GALACTIQUE</div>
+    <div class="epic-sub">Un prototype visuel — effet de perspective et typographie spatiale</div>
+
+    <svg class="ship" width="420" height="70" viewBox="0 0 420 70" aria-hidden="true">
+      <defs>
+        <linearGradient id="g1" x1="0" x2="1">
+          <stop offset="0" stop-color="#00d7ff" stop-opacity="0.12"/>
+          <stop offset="1" stop-color="#0066ff" stop-opacity="0.06"/>
+        </linearGradient>
+      </defs>
+      <rect x="0" y="34" width="420" height="6" rx="3" fill="url(#g1)"></rect>
+      <g transform="translate(40,0)" fill="#e6f7ff" opacity="0.95">
+        <path d="M0 38 L20 22 L60 22 L80 38 Z" opacity="0.12"></path>
+        <path d="M110 14 L140 14 L160 28 L135 44 L105 44 Z" opacity="0.08"></path>
+        <path d="M260 22 L300 22 L320 32 L285 42 L260 32 Z" opacity="0.12"></path>
+      </g>
+    </svg>
+
+    <div class="neon-line" aria-hidden="true"></div>
+  </div>
+</div>
+
+<div class="crawl-wrap" role="region" aria-label="Texte déroulant">
+  <div class="crawl" id="crawl">
+    <p>EN CE TEMPS-LÀ, AU-DELÀ DES FRONTIÈRES CONNUES, UNE RÉPUBLIQUE EN PUINE PESE SUR LES SYSTÈMES...</p>
+    <p>DES AGENTS, DES ENTREPRISES, ET DES INDIVIDUS SE DÉPLACENT ENTRE LES ÉTOILES — CHACUN À LA RECHERCHE D'INFLUENCE, DE POUVOIR ET DE RICHESSES.</p>
+    <p>MAIS PARMI EUX, CERTAINS ONT FAÇONNÉ DES DESTINS, DÉCROCHANT LEURS PROPRES RÈGLES — ET UN SEUL HOMME CHERCHE À DEVENIR QUELQU'UN.</p>
+    <p>CE DOCUMENT EST UNE VISION : DISCIPLINE, CALCUL, MÉTHODE. CHAQUE JOUR UNE LIGNE DE CONDUCTE, CHAQUE NUIT UNE STRATÉGIE...</p>
+    <p>FIN DU MESSAGE — QUE LA ROUTE SOIT CLAIRE ET QUE LES ÉTOILES GUIDENT TON PAS.</p>
+  </div>
+</div>
+
+<div class="sparkles" aria-hidden="true"></div>
+
+<div class="panel" role="status" aria-live="polite">
+  <div class="left">
+    <div class="hint">Système</div>
+    <div class="meter" aria-hidden="true"><i></i></div>
+    <div class="small-note">Intégrité : <strong id="integrity">60%</strong></div>
+  </div>
+  <div class="right">
+    <div class="small-note">Astro UI — prototype visuel</div>
+  </div>
+</div>
+
+<script>
+/* Starfield canvas */
+const canvas = document.getElementById('starfield');
+const ctx = canvas.getContext('2d');
+let w = canvas.width = innerWidth;
+let h = canvas.height = innerHeight;
+let stars = [];
+const STAR_COUNT = Math.round((w*h)/8000);
+
+function resetStars(){
+  w = canvas.width = innerWidth;
+  h = canvas.height = innerHeight;
+  stars = [];
+  for(let i=0;i<STAR_COUNT;i++){
+    stars.push({
+      x: Math.random()*w,
+      y: Math.random()*h,
+      z: Math.random()*1000 + 1,
+      size: Math.random()*1.2 + 0.2,
+      vx:0, vy:0
+    });
+  }
+}
+resetStars();
+
+let speed = 0.02;
+function draw(){
+  ctx.clearRect(0,0,w,h);
+  // gradient fog
+  let g = ctx.createLinearGradient(0,0,0,h);
+  g.addColorStop(0, 'rgba(0,8,20,0.0)');
+  g.addColorStop(1, 'rgba(0,0,0,0.35)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0,0,w,h);
+
+  for(let s of stars){
+    // perspective projection
+    const k = 1 + (s.z/600);
+    const x = (s.x - w/2)/k + w/2;
+    const y = (s.y - h/2)/k + h/2;
+    const r = s.size * (1 + (1000 - s.z)/700);
+
+    ctx.beginPath();
+    ctx.fillStyle = "rgba(255,255,255," + (0.6 * (1 - s.z/1200)) + ")";
+    ctx.arc(x,y,r,0,Math.PI*2);
+    ctx.fill();
+  }
+  update();
+  requestAnimationFrame(draw);
+}
+function update(){
+  for(let s of stars){
+    s.z -= 2 + speed*30;
+    if(s.z < 1){
+      s.x = Math.random()*w;
+      s.y = Math.random()*h;
+      s.z = 1200;
+      s.size = Math.random()*1.3 + 0.2;
+    }
+  }
+}
+
+/* Interactions: Warp (speed burst) */
+const warpBtn = document.getElementById('warpBtn');
+warpBtn.addEventListener('click', ()=>{
+  burstWarp();
+});
+function burstWarp(){
+  const orig = speed;
+  speed = 0.6;
+  document.querySelector('.meter > i').style.width = '95%';
+  document.getElementById('integrity').textContent = '89%';
+  setTimeout(()=>{ speed = orig; document.querySelector('.meter > i').style.width = '60%'; document.getElementById('integrity').textContent = '60%'; }, 1400);
+}
+
+/* Crawl controls */
+const crawl = document.getElementById('crawl');
+const toggle = document.getElementById('toggleCrawl');
+let paused = false;
+toggle.addEventListener('click', ()=>{
+  paused = !paused;
+  if(paused){
+    crawl.style.animationPlayState = 'paused';
+    toggle.textContent = 'Play Crawl';
+  } else {
+    crawl.style.animationPlayState = 'running';
+    toggle.textContent = 'Pause Crawl';
+  }
+});
+
+/* Small floating parallax on mouse move for depth */
+document.addEventListener('mousemove', (e)=>{
+  const cx = innerWidth/2, cy = innerHeight/2;
+  const dx = (e.clientX - cx)/cx;
+  const dy = (e.clientY - cy)/cy;
+  document.querySelector('.title-card').style.transform = `translateZ(-60px) translateX(${dx*10}px) translateY(${dy*6}px) rotateY(${dx*3}deg)`;
+});
+
+/* Responsiveness: recalc stars when resized */
+addEventListener('resize', ()=> resetStars());
+
+/* initial animations */
+setTimeout(()=>{ document.querySelector('.epic-title').style.transform = 'translateY(-4px) skewX(-6deg)'; }, 600);
+
+draw();
+</script>
+</body>
+</html>
